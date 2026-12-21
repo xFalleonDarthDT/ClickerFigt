@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Адский Кликер — Богиня Бездны v2.0</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --bg-void: #090103;
+            --card-border: #611222;
+            --fire-orange: #ff5e00;
+            --fire-gold: #ffb703;
+            --blood-red: #e60026;
+            --text-main: #fff0f3;
+            --text-dim: #b8828d;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100%;
+            background-color: var(--bg-void);
+            color: var(--text-main);
+            font-family: 'Montserrat', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Полноэкранный 3D-холст с огнём, лавой и частицами */
+        #three-bg {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Виньетка пламени по краям экрана */
+        .hell-vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.88) 100%);
+            box-shadow: inset 0 0 80px rgba(255, 60, 0, 0.25);
+        }
+
+        /* Главный контейнер мобильного интерфейса */
+        .app-shell {
+            position: relative;
+            z-index: 2;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 14px 12px 92px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* 1. Баннер обновления сверху */
+        .update-banner {
+            padding: 6px 4px 2px;
+        }
+
+        .update-title {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: var(--fire-gold);
+            text-shadow: 0 0 12px rgba(255, 94, 0, 0.7);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .update-sub {
+            font-size: 0.78rem;
+            color: #d9a7b0;
+            margin-top: 4px;
+            line-height: 1.35;
+        }
+
+        .update-sub strong {
+            color: #fff;
+        }
+
+        /* Тлеющие угли-гирлянда под шапкой */
+        .embers-garland {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px 2px;
+        }
+
+        .ember-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            animation: emberPulse 1.6s infinite alternate;
+        }
+
+        .ember-dot:nth-child(3n+1) {
+            background: #ff2a00;
+            box-shadow: 0 0 10px #ff2a00, 0 0 18px #ff0000;
+        }
+        .ember-dot:nth-child(3n+2) {
+            background: #ff8800;
+            box-shadow: 0 0 10px #ff8800, 0 0 18px #ff5500;
+            animation-delay: 0.4s;
+        }
+        .ember-dot:nth-child(3n) {
+            background: #ffd000;
+            box-shadow: 0 0 10px #ffd000, 0 0 18px #ff9900;
+            animation-delay: 0.8s;
+        }
+
+        @keyframes emberPulse {
+            0% { transform: scale(0.85); opacity: 0.6; }
+            100% { transform: scale(1.2); opacity: 1; }
+        }
+
+        /* Общий стиль тёмно-огненных карточек */
+        .hell-card {
+            background: linear-gradient(160deg, rgba(36, 7, 14, 0.92), rgba(16, 3, 7, 0.95));
+            border: 1.5px solid var(--card-border);
+            border-radius: 16px;
+            padding: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(255, 42, 0, 0.08);
+            backdrop-filter: blur(8px);
+        }
+
+        /* 2. Карточка профиля игрока */
+        .profile-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .profile-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .player-avatar-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 12px;
+            border: 2px solid var(--fire-gold);
+            background: radial-gradient(circle, #4a0816, #140205);
+            box-shadow: 0 0 14px rgba(255, 183, 3, 0.45);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .player-avatar-box svg {
+            width: 30px;
+            height: 30px;
+            fill: var(--fire-orange);
+            filter: drop-shadow(0 0 6px #ff2a00);
+        }
+
+        .player-tag {
+            font-size: 0.55rem;
+            font-weight: 900;
+            color: var(--fire-gold);
+            letter-spacing: 0.5px;
+            margin-top: 1px;
+        }
+
+        .profile-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .nickname-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        #player-name {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .edit-nick-btn {
+            background: none;
+            border: none;
+            color: var(--fire-gold);
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .player-rank {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--fire-gold);
+        }
+
+        .fps-indicator {
+            font-size: 0.7rem;
+            color: #9e6b75;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 2px;
+        }
+
+        .fps-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ff5500;
+            box-shadow: 0 0 8px #ff5500;
+        }
+
+        .profile-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .sys-btns {
+            display: flex;
+            gap: 6px;
+        }
+
+        .mini-btn {
+            background: rgba(54, 12, 22, 0.9);
+            border: 1px solid #7a1c30;
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 9px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s;
+        }
+
+        .mini-btn:hover {
+            border-color: var(--fire-orange);
+            box-shadow: 0 0 12px rgba(255, 94, 0, 0.45);
+        }
+
+        .mini-btn:active {
+            transform: scale(0.95);
+        }
+
+        .fx-badge {
+            font-size: 0.68rem;
+            color: #ff9e7d;
+            font-weight: 700;
+        }
+
+        /* 3. Главная копилка душ / пламени */
+        .treasury-card {
+            border: 2px solid var(--fire-gold);
+            box-shadow: 0 0 25px rgba(255, 94, 0, 0.25), inset 0 0 25px rgba(255, 42, 0, 0.15);
+            text-align: center;
+            padding: 14px 12px;
+        }
+
+        .treasury-header {
+            font-family: 'Cinzel', serif;
+            font-size: 0.85rem;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            color: var(--fire-gold);
+            text-shadow: 0 0 10px rgba(255, 183, 3, 0.6);
+            margin-bottom: 6px;
+        }
+
+        .treasury-amount {
+            font-family: 'Cinzel', serif;
+            font-size: clamp(2.2rem, 7vw, 3rem);
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 20px #ff3300, 0 3px 6px #000;
+            margin-bottom: 12px;
+            line-height: 1.05;
+        }
+
+        .treasury-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .stat-pill {
+            background: rgba(12, 2, 5, 0.78);
+            border: 1px solid #591322;
+            border-radius: 10px;
+            padding: 8px 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #f5dce0;
+        }
+
+        .stat-pill span {
+            color: var(--fire-gold);
+        }
+
+        /* 4. Средний ряд: Богиня Бездны + Дар Преисподней */
+        .goddess-row {
+            display: grid;
+            grid-template-columns: 1.65fr 1fr;
+            gap: 10px;
+        }
+
+        .goddess-card {
+            border: 1.5px solid #ff3b5c;
+            box-shadow: 0 0 20px rgba(255, 30, 66, 0.25);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .goddess-avatar-wrap {
+            width: 72px;
+            height: 72px;
+            border-radius: 14px;
+            border: 2px solid var(--fire-gold);
+            box-shadow: 0 0 16px rgba(255, 85, 0, 0.65);
+            flex-shrink: 0;
+            position: relative;
